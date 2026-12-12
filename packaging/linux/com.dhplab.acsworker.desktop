@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ACSWorker
+GenericName=TR-069 ACS
+Comment=Test the TR-069 (CWMP) client of a device on your desk with a built-in ACS
+Exec=acsworker
+Icon=com.dhplab.acsworker
+Terminal=false
+Categories=Development;Network;
+Keywords=TR-069;CWMP;ACS;CPE;XMPP;Connection Request;Firmware;
+StartupNotify=true
+StartupWMClass=com.dhplab.acsworker

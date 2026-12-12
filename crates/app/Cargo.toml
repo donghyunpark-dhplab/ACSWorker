@@ -1,0 +1,79 @@
+[package]
+name = "acsworker"
+description = "Test the TR-069 (CWMP) client of a device on your desk with a built-in ACS"
+homepage = "https://dhplab.com"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "acsworker"
+path = "src/main.rs"
+
+[dependencies]
+# Default features off: the OS fonts are read by `worker_ui::fonts::install`, so egui's own fonts
+# (`default_fonts`) and `system_fonts` stay off.
+eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "glow", "links"] }
+log = "0.4"
+# The settings file (JSON in the user's config folder).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Local time of the SOAP log (as TermWorker).
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# The UI parts shared by the Worker series (theme, widgets, about window, fonts), public WorkerUI 0.3.4.
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "4e1fe0e9004c1136e2a4264925f56885e742bd2b" }
+# The built-in ACS (CWMP listener and device list, on the Dhonomos CWMP parts).
+acs-core = { workspace = true }
+
+[dev-dependencies]
+# `test_support`: one egui pass without a window, and the colour checks.
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "4e1fe0e9004c1136e2a4264925f56885e742bd2b", features = ["test-support"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Of eframe's default `winit/default`, the two Linux needs: Wayland and X11 (loaded at run time).
+eframe = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "glow", "links", "wayland", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+# The folder picker of the files folder (src/folder_pick.rs), as TermWorker: default features off,
+# so no GTK back end. Windows only; Linux types the path. MIT.
+rfd = { version = "0.17", default-features = false }
+
+[target.'cfg(windows)'.build-dependencies]
+# exe version info (build.rs). Host-gated: not compiled on a Linux host.
+winresource = "0.1.34"
+
+[package.metadata.deb]
+name = "acsworker"
+maintainer = "DHPLab Consulting <donghyun.park@dhplab.com>"
+copyright = "2026, DHPLab Consulting"
+section = "net"
+priority = "optional"
+# winit and glutin load the window-system and OpenGL libraries with dlopen, so `$auto` does not see
+# them (the same list as RouteWorker 0.4.0, without its pkexec helper). No text font is bundled:
+# DejaVu Sans is the fallback UI font. zenity (the folder picker) stays optional, as in SockWorker.
+depends = "$auto, fonts-dejavu-core, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libwayland-client0, libwayland-cursor0, libwayland-egl1, libegl1, libgl1"
+# Korean text uses Noto Sans CJK, else NanumGothic.
+recommends = "fonts-noto-cjk"
+extended-description = """\
+A desktop tool for firmware developers: an ACS built into the app, for testing the TR-069 (CWMP) \
+client of a device on your desk. HTTP or HTTPS, Basic or Digest login, parameter tree, Reboot, \
+factory reset, Download from a built-in file server, Connection Request over HTTP or XMPP \
+(Annex K), and a SOAP message log. A test tool, not an ACS for running a service."""
+assets = [
+    ["target/release/acsworker", "usr/bin/", "755"],
+    ["../../packaging/linux/com.dhplab.acsworker.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/com.dhplab.acsworker.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["assets/app-icon/acsworker-icon-32.png", "usr/share/icons/hicolor/32x32/apps/com.dhplab.acsworker.png", "644"],
+    ["assets/app-icon/acsworker-icon-128.png", "usr/share/icons/hicolor/128x128/apps/com.dhplab.acsworker.png", "644"],
+    ["assets/app-icon/acsworker-icon-256.png", "usr/share/icons/hicolor/256x256/apps/com.dhplab.acsworker.png", "644"],
+    ["assets/app-icon/acsworker-icon-512.png", "usr/share/icons/hicolor/512x512/apps/com.dhplab.acsworker.png", "644"],
+    ["assets/app-icon/acsworker-icon.svg", "usr/share/icons/hicolor/scalable/apps/com.dhplab.acsworker.svg", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/acsworker/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/acsworker/", "644"],
+    ["../../NOTICE", "usr/share/doc/acsworker/", "644"],
+    ["../../THIRD-PARTY-NOTICES.txt", "usr/share/doc/acsworker/", "644"],
+    ["../../README.md", "usr/share/doc/acsworker/", "644"],
+]

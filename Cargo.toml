@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/app", "crates/acs-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The Dhonomos crates need Rust 1.96.
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/donghyunpark-dhplab/ACSWorker"
+publish = false
+
+[workspace.dependencies]
+acs-core = { path = "crates/acs-core" }
+# The CWMP parts of Dhonomos (Apache-2.0; NOTICE at the repository root), pinned to one commit of
+# the public repository. Not the simulator: it does not build on Windows (USP parts use Unix sockets).
+dhonomos-cwmp-codec = { git = "https://github.com/pdh0085/dhonomos", rev = "a352bec88ce046ecd44b316ef880a8ed6bb09036" }
+dhonomos-cwmp-session = { git = "https://github.com/pdh0085/dhonomos", rev = "a352bec88ce046ecd44b316ef880a8ed6bb09036" }
+dhonomos-pki = { git = "https://github.com/pdh0085/dhonomos", rev = "a352bec88ce046ecd44b316ef880a8ed6bb09036" }
+dhonomos-cwmp-server = { git = "https://github.com/pdh0085/dhonomos", rev = "a352bec88ce046ecd44b316ef880a8ed6bb09036" }
+# The built-in XMPP server for Connection Requests (TR-069 Annex K), same commit.
+dhonomos-xmpp = { git = "https://github.com/pdh0085/dhonomos", rev = "a352bec88ce046ecd44b316ef880a8ed6bb09036" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "unwind"
+debug = false
+incremental = false
+
+[profile.dev.package."*"]
+opt-level = 1

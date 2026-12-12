@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata, named <id>.metainfo.xml. The AppImage has it as <id>.appdata.xml (see installer/build-linux.sh). -->
+<component type="desktop-application">
+  <id>com.dhplab.acsworker</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <name>ACSWorker</name>
+  <summary>Test the TR-069 (CWMP) client of a device on your desk with a built-in ACS</summary>
+  <description>
+    <p>
+      A desktop tool for firmware developers: an ACS built into the app, for testing the TR-069
+      (CWMP) client of a device on your desk. It is a test tool, not an ACS for running a service.
+    </p>
+    <ul>
+      <li>Built-in ACS over HTTP or HTTPS (with a test CA made by the app), with no login, Basic or Digest</li>
+      <li>Device list, parameter tree: read names and values, write a value, add and delete objects</li>
+      <li>Reboot, factory reset, and Download from a file server inside the app</li>
+      <li>Connection Request over HTTP, and over XMPP (TR-069 Annex K) with the built-in XMPP server</li>
+      <li>SOAP message log, exported with passwords hidden; English and Korean user interface</li>
+    </ul>
+    <p>
+      ACSWorker uses the network only for its ACS, XMPP and file server and for the Connection
+      Requests it sends: no update checks, no telemetry.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.dhplab.acsworker.desktop</launchable>
+  <url type="homepage">https://dhplab.com</url>
+  <url type="vcs-browser">https://github.com/donghyunpark-dhplab/ACSWorker</url>
+  <url type="bugtracker">https://github.com/donghyunpark-dhplab/ACSWorker/issues</url>
+  <developer id="com.dhplab">
+    <name>DHPLab Consulting</name>
+  </developer>
+  <categories>
+    <category>Development</category>
+    <category>Network</category>
+  </categories>
+  <keywords>
+    <keyword>TR-069</keyword>
+    <keyword>CWMP</keyword>
+    <keyword>ACS</keyword>
+    <keyword>CPE</keyword>
+    <keyword>XMPP</keyword>
+  </keywords>
+  <provides>
+    <binary>acsworker</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">720</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-11"/>
+  </releases>
+</component>

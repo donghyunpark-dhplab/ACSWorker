@@ -1,0 +1,42 @@
+{
+  "$comment": "Third-party files that are not package dependencies but are embedded in the ACSWorker executable (listed by tools/gen-third-party-notices.mjs). Read third-party/README.md before adding or changing an entry. One entry per third-party package; embeddedIn lists each Cargo package that embeds files made from it, with file paths relative to that package's folder (found with cargo metadata, also for a dependency such as worker-ui). sha256 of a licence file is over its content with line endings normalised to LF; sha256 of an embedded or source file is over its raw bytes.",
+  "assets": [
+    {
+      "name": "Lucide icon font (subset)",
+      "upstream": "lucide-static (npm package), font/lucide.ttf",
+      "upstreamPackage": "lucide-static",
+      "upstreamVersion": "1.82.0",
+      "embeddedIn": [
+        {
+          "package": "worker-ui",
+          "files": [
+            {
+              "path": "assets/lucide-subset.ttf",
+              "sourcePath": "package/font/lucide.ttf",
+              "sourceSha256": "ea5e58bc0c46660e3cb17be23634aa1289d376196d1ee20d596e070d4a435a40",
+              "provenance": "src/lucide.gen.rs"
+            }
+          ]
+        }
+      ],
+      "howItShips": "One subset keeping only the glyphs of the icons it lists (outlines unchanged): the worker-ui crate's own (the icons its parts draw; made by tools/gen-icon-font.mjs of the WorkerUI repository, crates/worker-ui/assets/lucide-subset.ttf, embedded by its src/fonts.rs with include_bytes!). ACSWorker has no icon subset of its own yet.",
+      "declared": "ISC",
+      "licenseTextIds": [
+        "ISC",
+        "MIT"
+      ],
+      "licenseNote": "the icons derived from Feather, listed in the licence text, are also under MIT",
+      "licenseFile": "lucide-static-1.82.0.LICENSE.txt",
+      "licenseSha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "source": {
+        "type": "npm-package",
+        "url": "https://registry.npmjs.org/lucide-static/-/lucide-static-1.82.0.tgz",
+        "integrity": "sha512-Xzzpfkx06hHXjXoLWOk1RWg52OhfaRcIOIK72hCbRty8Jq29WQUV4J4Z9GvjAKDoPxGf7tlcqBbJX4qrr1U8+w==",
+        "entry": "package/LICENSE",
+        "packageJsonLicense": "ISC"
+      },
+      "retrieved": "2026-11-29",
+      "note": "Licence file and source data copied from SockWorker's third-party/embedded-assets (there copied byte for byte from BLEWorker's, whose manifest records that the tarball was fetched with `npm pack lucide-static@1.82.0`, its sha512 equals the registry's dist.integrity above, and the licence file is package/LICENSE of that tarball, unchanged). It is also byte-identical (LF) to assets/LICENSE-lucide.txt. The source font sha256 above is SOURCE_TTF_SHA256 in tools/gen-icon-font.mjs. worker-ui's crates/worker-ui/assets/LICENSE-lucide.txt is the same licence file, and its subset is made from the same source font (SOURCE_TTF_SHA256 of the WorkerUI repository's tools/gen-icon-font.mjs is the sha256 above)."
+    }
+  ]
+}

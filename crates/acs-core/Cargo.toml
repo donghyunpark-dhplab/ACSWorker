@@ -1,0 +1,50 @@
+[package]
+name = "acs-core"
+description = "The built-in ACS of ACSWorker: the CWMP listener, the device list (no UI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+dhonomos-cwmp-codec = { workspace = true }
+dhonomos-cwmp-server = { workspace = true }
+dhonomos-cwmp-session = { workspace = true }
+# HTTPS (A7): the test CA and the server certificate; the acceptor type of cwmp-server (the same
+# tokio-rustls, ring, as Dhonomos).
+dhonomos-pki = { workspace = true }
+# XMPP Connection Requests (Annex K): the server, and the account trait it calls (async-trait,
+# as Dhonomos declares it).
+dhonomos-xmpp = { workspace = true }
+# The derived XMPP passwords (xmpp_setup.rs), the ring Dhonomos already uses.
+ring = "0.17"
+async-trait = "0.1"
+# Why an XMPP connection failed: Dhonomos tells it as tracing events only (refusals.rs).
+tracing = "0.1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "fs"] }
+# The built-in file server (Download URLs): plain HTTP/1.1 GET and HEAD.
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+
+# This PC's IPv4 addresses and interface names (ifaces.rs), straight from the OS.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# The tests' own CPE client (the Dhonomos simulator does not build on Windows).
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "client"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time"] }
+# The tests' TLS client for HTTPS (the same rustls, ring, as Dhonomos).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

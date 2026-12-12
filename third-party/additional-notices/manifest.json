@@ -1,0 +1,77 @@
+{
+  "$comment": "Additional licence texts for components whose upstream states that part of the shipped code is covered by a licence file beyond the component's declared licence. Read third-party/README.md before adding or changing an entry. sha256 is over the file content with line endings normalised to LF.",
+  "notices": [
+    {
+      "kind": "rust",
+      "component": "accesskit",
+      "version": "0.25.2",
+      "spdx": "BSD-3-Clause",
+      "covers": "the parts derived from Chromium's accessibility abstraction",
+      "file": "accesskit-0.25.2.BSD-3-Clause.txt",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/AccessKit/accesskit",
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "path": "LICENSE.chromium",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+      },
+      "retrieved": "2026-12-03",
+      "note": "Commit from .cargo_vcs_info.json (path_in_vcs accesskit), the commit of the upstream tag accesskit-v0.25.2; repository-root LICENSE.chromium, which the published crate does not contain. The crate's src/lib.rs header says \"Derived from Chromium's accessibility abstraction. Copyright 2018 The Chromium Authors. All rights reserved. Use of this source code is governed by a BSD-style license that can be found in the LICENSE.chromium file.\" and the repository README.md at that commit says \"Significant portions of AccessKit are derived from Chromium and are covered by its BSD-style license (LICENSE.chromium).\" The declared licence (MIT OR Apache-2.0) does not cover this, so the text is shipped in addition to the declared licence's text. The file is byte-identical to BLEWorker's third-party/additional-notices/accesskit-0.25.0.BSD-3-Clause.txt (LICENSE.chromium at 42e53b0d829e7a0b34dc8803bb06012db2e80cc6). Entry and file copied from SockWorker's third-party/additional-notices."
+    },
+    {
+      "kind": "rust",
+      "component": "accesskit_atspi_common",
+      "version": "0.21.1",
+      "spdx": "BSD-3-Clause",
+      "covers": "the parts derived from Chromium's accessibility abstraction",
+      "file": "accesskit_atspi_common-0.21.1.BSD-3-Clause.txt",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/AccessKit/accesskit",
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "path": "LICENSE.chromium",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+      },
+      "retrieved": "2026-12-08",
+      "note": "Commit from .cargo_vcs_info.json (path_in_vcs adapters/atspi-common), the same commit as accesskit 0.25.2's; repository-root LICENSE.chromium, which the published crate does not contain. The crate's src/adapter.rs and src/node.rs begin with \"Derived from Chromium's accessibility abstraction. Copyright 2017 The Chromium Authors. All rights reserved. Use of this source code is governed by a BSD-style license that can be found in the LICENSE.chromium file.\" The file is byte-identical to accesskit-0.25.2.BSD-3-Clause.txt."
+    },
+    {
+      "kind": "rust",
+      "component": "accesskit_consumer",
+      "version": "0.39.2",
+      "spdx": "BSD-3-Clause",
+      "covers": "the parts derived from Chromium's accessibility abstraction",
+      "file": "accesskit_consumer-0.39.2.BSD-3-Clause.txt",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/AccessKit/accesskit",
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "path": "LICENSE.chromium",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+      },
+      "retrieved": "2026-12-08",
+      "note": "Commit from .cargo_vcs_info.json (path_in_vcs accesskit_consumer), the same commit as accesskit 0.25.2's; repository-root LICENSE.chromium, which the published crate does not contain. The crate's src/iterators.rs and src/node.rs begin with \"Derived from Chromium's accessibility abstraction. Copyright 2018 The Chromium Authors. All rights reserved. Use of this source code is governed by a BSD-style license that can be found in the LICENSE.chromium file.\" The file is byte-identical to accesskit-0.25.2.BSD-3-Clause.txt."
+    },
+    {
+      "kind": "rust",
+      "component": "accesskit_windows",
+      "version": "0.35.2",
+      "spdx": "BSD-3-Clause",
+      "covers": "the parts derived from Chromium's accessibility abstraction",
+      "file": "accesskit_windows-0.35.2.BSD-3-Clause.txt",
+      "sha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/AccessKit/accesskit",
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "path": "LICENSE.chromium",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+      },
+      "retrieved": "2026-12-08",
+      "note": "Commit from .cargo_vcs_info.json (path_in_vcs adapters/windows), the same commit as accesskit 0.25.2's; repository-root LICENSE.chromium, which the published crate does not contain. The crate's src/node.rs begin with \"Derived from Chromium's accessibility abstraction. Copyright 2021 The Chromium Authors. All rights reserved. Use of this source code is governed by a BSD-style license that can be found in the LICENSE.chromium file.\" The file is byte-identical to accesskit-0.25.2.BSD-3-Clause.txt."
+    }
+  ]
+}
