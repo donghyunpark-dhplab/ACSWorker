@@ -109,24 +109,68 @@ pub fn summary(e: &WireEntry) -> String {
     }
 }
 
-/// How a row is drawn: a refusal other than the normal challenge stands out; the challenge and
-/// the session end are faint.
-fn row_text(ui: &Ui, e: &WireEntry, line: String) -> RichText {
-    let text = RichText::new(line).monospace();
+/// The colour of a row: a refusal other than the normal challenge stands out; the challenge and
+/// the session end are faint; the others are data, in the strong colour (COL-3).
+fn row_color(ui: &Ui, e: &WireEntry) -> egui::Color32 {
+    let error = ui.visuals().error_fg_color;
+    let weak = ui.visuals().weak_text_color();
     match &e.kind {
-        WireKind::Refused { .. } if e.is_challenge() => text.weak(),
-        WireKind::Refused { .. } => text.color(ui.visuals().error_fg_color),
-        WireKind::ConnectionRequest { .. } if e.is_failed_cr() => text.color(ui.visuals().error_fg_color),
+        WireKind::Refused { .. } if e.is_challenge() => weak,
+        WireKind::Refused { .. } => error,
+        WireKind::ConnectionRequest { .. } if e.is_failed_cr() => error,
         WireKind::Xmpp {
             event: XmppEvent::LoginRefused | XmppEvent::ClosedBeforeLogin | XmppEvent::SetupFailed,
             ..
-        } => text.color(ui.visuals().error_fg_color),
+        } => error,
         WireKind::Xmpp {
             event: XmppEvent::Attempt | XmppEvent::SetupDone | XmppEvent::SetupSkipped | XmppEvent::SetupAlready,
             ..
-        } => text.weak(),
-        WireKind::ToCpe if e.body.is_empty() => text.weak(),
-        _ => text,
+        } => weak,
+        WireKind::ToCpe if e.body.is_empty() => weak,
+        _ => ui.visuals().strong_text_color(),
+    }
+}
+
+/// The list rows in the body font, in four columns (time, direction, message, device) at their
+/// column positions (TXT-1, U-53), the message cut with an ellipsis; the whole line is the
+/// tooltip. Rows are the series' height and touch (LOG-6).
+fn column_rows(ui: &mut Ui, shown: &[&WireEntry], view: &mut View, rows: &mut Vec<String>, width: f32) {
+    use egui::text::{LayoutJob, TextWrapping};
+    const PAD: f32 = 8.0;
+    const GAP: f32 = 12.0;
+    let row_h = worker_ui::table::ROW_HEIGHT;
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let w = |ui: &Ui, s: &str| worker_ui::widgets::text_width(ui, s, egui::TextStyle::Body);
+    let device = |e: &WireEntry| e.device.as_ref().map_or_else(|| e.remote.ip().to_string(), |k| k.serial.clone());
+    let time_w = shown.iter().map(|e| w(ui, &clock(e.at))).fold(0.0, f32::max);
+    let dir_w = shown.iter().map(|e| w(ui, direction(e))).fold(0.0, f32::max);
+    let dev_w = shown.iter().map(|e| w(ui, &device(e))).fold(0.0, f32::max).min(160.0);
+    let msg_w = (width - 2.0 * PAD - time_w - dir_w - dev_w - 3.0 * GAP).max(40.0);
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for e in shown {
+        let full = line(e);
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, row_h), egui::Sense::click());
+        if view.chosen == Some(e.seq) {
+            worker_ui::table::paint_selected_row(ui, rect);
+        } else if resp.hovered() {
+            ui.painter().rect_filled(rect, 0.0, ui.visuals().widgets.hovered.weak_bg_fill);
+        }
+        let color = row_color(ui, e);
+        let mut x = rect.left() + PAD;
+        for (text, cell_w) in
+            [(clock(e.at), time_w), (direction(e).to_owned(), dir_w), (summary(e), msg_w), (device(e), dev_w)]
+        {
+            let mut job = LayoutJob::simple_singleline(text, font.clone(), color);
+            job.wrap = TextWrapping::truncate_at_width(cell_w);
+            let galley = ui.fonts_mut(|f| f.layout_job(job));
+            let y = rect.center().y - galley.size().y / 2.0;
+            ui.painter().galley(egui::pos2(x, y), galley, color);
+            x += cell_w + GAP;
+        }
+        if resp.on_hover_text(&full).clicked() {
+            view.chosen = Some(e.seq);
+        }
+        rows.push(full);
     }
 }
 
@@ -147,12 +191,16 @@ pub fn show(
     let shown: Vec<&WireEntry> =
         entries.iter().filter(|e| view.all || (selected.is_some() && e.device.as_ref() == selected)).collect();
     ui.horizontal(|ui| {
-        ui.label(RichText::new(t("log.title")).strong());
+        // The log's name and count beside its bar, in the normal colour (COL-3).
+        ui.label(t("log.title"));
         let choices = [Choice::new(false, t("log.selected_device")), Choice::new(true, t("log.all"))];
         segmented(ui, "log_filter", &mut view.all, &choices);
         ui.separator();
         let r = ui
-            .add_enabled(!entries.is_empty(), egui::Button::new(t("log.btn_export")))
+            .add_enabled(
+                !entries.is_empty(),
+                egui::Button::new(worker_ui::widgets::button_text(ui, t("log.btn_export"))),
+            )
             .on_hover_text(t("log.export_tip"))
             .on_disabled_hover_text(t("log.empty_tip"));
         if r.clicked() {
@@ -160,14 +208,17 @@ pub fn show(
         }
         drawn.export = Some(r.rect);
         let r = ui
-            .add_enabled(!entries.is_empty(), egui::Button::new(t("log.btn_clear")))
+            .add_enabled(
+                !entries.is_empty(),
+                egui::Button::new(worker_ui::widgets::button_text(ui, t("log.btn_clear"))),
+            )
             .on_hover_text(t("log.clear_tip"))
             .on_disabled_hover_text(t("log.empty_tip"));
         if r.clicked() {
             action = Some(Action::Clear);
             view.chosen = None;
         }
-        ui.label(RichText::new(tf("log.count", &[("count", &shown.len().to_string())])).weak());
+        ui.label(tf("log.count", &[("count", &shown.len().to_string())]));
     });
     ui.separator();
     // Beside the raw text at least half the width stays for it.
@@ -189,14 +240,7 @@ pub fn show(
                     if shown.is_empty() {
                         ui.label(RichText::new(t("log.none")).weak());
                     }
-                    for e in &shown {
-                        let text = line(e);
-                        let rich = row_text(ui, e, text.clone());
-                        if ui.selectable_label(view.chosen == Some(e.seq), rich).on_hover_text(&text).clicked() {
-                            view.chosen = Some(e.seq);
-                        }
-                        drawn.rows.push(text);
-                    }
+                    column_rows(ui, &shown, view, &mut drawn.rows, list_w);
                 });
             });
         ui.separator();
@@ -238,7 +282,7 @@ pub fn show(
                         egui::TextEdit::multiline(&mut body)
                             .code_editor()
                             .desired_width(f32::INFINITY)
-                            .text_color(ui.visuals().text_color()),
+                            .text_color(ui.visuals().strong_text_color()),
                     );
                 }
             });

@@ -6,6 +6,9 @@
 use eframe::egui::{Color32, Context, ThemePreference};
 use worker_ui::theme::{Accent, ThemeColor};
 
+/// The primary button's solid fill (COL-1, RULES 6): blue 700, dark a lighter blue.
+const ACCENT_SOLID_LIGHT: Color32 = Color32::from_rgb(0x1D, 0x4E, 0xD8);
+const ACCENT_SOLID_DARK: Color32 = Color32::from_rgb(0x2F, 0x6B, 0xEB);
 const ACCENT_FILL_LIGHT: Color32 = Color32::from_rgb(0xDB, 0xEA, 0xFE);
 const ACCENT_TEXT_LIGHT: Color32 = Color32::from_rgb(0x1D, 0x4E, 0xD8);
 const ACCENT_HOVER_LIGHT: Color32 = Color32::from_rgb(0xBF, 0xDB, 0xFE);
@@ -18,6 +21,7 @@ const ACCENT_SOFT_DARK: Color32 = Color32::from_rgb(0x17, 0x25, 0x54);
 /// ACSWorker's accent (the same values as SockWorker's and TermWorker's), for
 /// `worker_ui::theme::apply`.
 pub const ACS_ACCENT: Accent = Accent {
+    solid: ThemeColor::new(ACCENT_SOLID_LIGHT, ACCENT_SOLID_DARK),
     fill: ThemeColor::new(ACCENT_FILL_LIGHT, ACCENT_FILL_DARK),
     text: ThemeColor::new(ACCENT_TEXT_LIGHT, ACCENT_TEXT_DARK),
     hover: ThemeColor::new(ACCENT_HOVER_LIGHT, ACCENT_HOVER_DARK),

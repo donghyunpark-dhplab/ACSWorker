@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "acs-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "acsworker"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "acs-core",
  "chrono",
@@ -4632,8 +4632,8 @@ dependencies = [
 
 [[package]]
 name = "worker-ui"
-version = "0.3.4"
-source = "git+https://github.com/donghyunpark-dhplab/WorkerUI?rev=4e1fe0e9004c1136e2a4264925f56885e742bd2b#4e1fe0e9004c1136e2a4264925f56885e742bd2b"
+version = "0.4.0"
+source = "git+https://github.com/donghyunpark-dhplab/WorkerUI?rev=d05641ff319c767aae57bea531c42033c7bec2a4#d05641ff319c767aae57bea531c42033c7bec2a4"
 dependencies = [
  "egui",
  "png",

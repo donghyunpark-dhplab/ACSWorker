@@ -212,8 +212,31 @@ impl App {
 
     pub fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
-        egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
-        egui::Panel::bottom("status_bar").show(ui, |ui| self.status(ui));
+        // While a card (dialog, question, about) is open, the whole window behind it is disabled,
+        // toolbar and status bar included (SRF-2): its primary button fades. Each panel disables
+        // its own content: a root Ui disabled would draw the panel fills half transparent, and the
+        // window behind the scrim far darker than SRF-2 (the scrim is the only shade).
+        let card_open = about::is_open(&ctx)
+            || self.form.is_some()
+            || self.value_form.is_some()
+            || self.download_form.is_some()
+            || self.ask.is_some();
+        // (The app knows its cards in this frame; worker_ui::card::block_back would follow a frame
+        // late and swallow the first click after one closes.)
+        let block = |ui: &mut Ui| {
+            if card_open {
+                ui.disable();
+            }
+        };
+        // The toolbar and the status bar are bands (SRF-1, TBR-1, STS-1).
+        egui::Panel::top("toolbar").frame(worker_ui::theme::bar_frame(&ctx)).show(ui, |ui| {
+            block(ui);
+            self.toolbar(ui);
+        });
+        egui::Panel::bottom("status_bar").frame(worker_ui::theme::bar_frame(&ctx)).show(ui, |ui| {
+            block(ui);
+            self.status(ui);
+        });
         if self.log_open {
             // At most half the window: the device list and the tree keep room even in a small
             // window (720 x 420).
@@ -222,15 +245,10 @@ impl App {
                 .resizable(true)
                 .default_size(LOG_DEFAULT_H.min(half))
                 .size_range(LOG_MIN_H..=half)
-                .show(ui, |ui| self.log(ui));
-        }
-        if about::is_open(&ctx)
-            || self.form.is_some()
-            || self.value_form.is_some()
-            || self.download_form.is_some()
-            || self.ask.is_some()
-        {
-            ui.disable();
+                .show(ui, |ui| {
+                    block(ui);
+                    self.log(ui);
+                });
         }
         let (_, devices) = self.devices.snapshot();
         // A cleared list forgets the selection.
@@ -255,13 +273,18 @@ impl App {
         let failed = matches!(self.notice, Some(Notice::Start(_) | Notice::RestartFailed(_)));
         let mut open_settings = false;
         egui::CentralPanel::default().show(ui, |ui| {
+            block(ui);
             if devices.is_empty() {
                 if empty_list(ui, url.as_ref(), failed) {
                     open_settings = true;
                 }
                 return;
             }
-            let max = (ui.available_height() * 0.3).max(80.0);
+            // At least the heading, two rows and the horizontal scroll bar (a narrow window).
+            let least = worker_ui::table::HEADER_HEIGHT
+                + 2.0 * worker_ui::table::ROW_HEIGHT
+                + ui.spacing().scroll.allocated_width();
+            let max = (ui.available_height() * 0.3).max(least);
             let xmpp: Option<Vec<bool>> = self
                 .acs
                 .as_ref()
@@ -515,7 +538,7 @@ impl App {
         toolbar(ui, "main", &[false, false, true, true], &[false, true], |ui, block, i| match (block, i) {
             (Block::Left, 0) => self.start_stop(ui),
             (Block::Left, 1) => {
-                let resp = ui.button(t("acs.btn_settings")).on_hover_text(t("acs.settings_tip"));
+                let resp = worker_ui::widgets::button(ui, t("acs.btn_settings")).on_hover_text(t("acs.settings_tip"));
                 #[cfg(test)]
                 {
                     self.last.settings_button = Some(resp.rect);
@@ -527,7 +550,7 @@ impl App {
             (Block::Left, 2) => {
                 let empty = self.devices.snapshot().1.is_empty();
                 let resp = ui
-                    .add_enabled(!empty, egui::Button::new(t("acs.btn_clear")))
+                    .add_enabled(!empty, egui::Button::new(worker_ui::widgets::button_text(ui, t("acs.btn_clear"))))
                     .on_hover_text(t("acs.clear_tip"))
                     .on_disabled_hover_text(t("acs.clear_empty_tip"));
                 if resp.clicked() {
@@ -547,7 +570,7 @@ impl App {
             }
             (Block::Right, 0) => self.language(ui),
             (Block::Right, 1) => {
-                let resp = ui.button(t("window.btn_about")).on_hover_text(t("window.about_tip"));
+                let resp = worker_ui::widgets::button(ui, t("window.btn_about")).on_hover_text(t("window.about_tip"));
                 #[cfg(test)]
                 {
                     self.last.about_button = Some(resp.rect);
@@ -564,7 +587,7 @@ impl App {
     /// password not typed yet in this run), [Stop ACS] while on.
     fn start_stop(&mut self, ui: &mut Ui) {
         let resp = if self.acs.is_some() {
-            let r = ui.button(t("acs.btn_stop")).on_hover_text(t("acs.stop_tip"));
+            let r = worker_ui::widgets::button(ui, t("acs.btn_stop")).on_hover_text(t("acs.stop_tip"));
             if r.clicked() {
                 self.stop();
             }
@@ -733,13 +756,14 @@ fn empty_list(ui: &mut Ui, acs: Option<&EmptyHint>, failed: bool) -> bool {
     let mut open_settings = false;
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.3).floor());
-        ui.heading(t("window.empty"));
+        // The empty list's large line is strong; the small lines under it are hints (COL-3).
+        ui.label(egui::RichText::new(t("window.empty")).heading().strong());
         ui.add_space(6.0);
         match acs {
             None if failed => {
                 ui.label(egui::RichText::new(t("window.empty_failed")).weak());
                 ui.add_space(6.0);
-                if ui.button(t("acs.btn_settings")).clicked() {
+                if worker_ui::widgets::button(ui, t("acs.btn_settings")).clicked() {
                     open_settings = true;
                 }
             }
@@ -790,6 +814,8 @@ fn empty_list(ui: &mut Ui, acs: Option<&EmptyHint>, failed: bool) -> bool {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
+        // The keyboard focus ring, over everything (FRM-2).
+        worker_ui::focus::paint_ring(ui.ctx());
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

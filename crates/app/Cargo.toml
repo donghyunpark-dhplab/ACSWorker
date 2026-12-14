@@ -24,13 +24,13 @@ serde_json = "1"
 # Local time of the SOAP log (as TermWorker).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # The UI parts shared by the Worker series (theme, widgets, about window, fonts), public WorkerUI 0.3.4.
-worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "4e1fe0e9004c1136e2a4264925f56885e742bd2b" }
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "d05641ff319c767aae57bea531c42033c7bec2a4" }
 # The built-in ACS (CWMP listener and device list, on the Dhonomos CWMP parts).
 acs-core = { workspace = true }
 
 [dev-dependencies]
 # `test_support`: one egui pass without a window, and the colour checks.
-worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "4e1fe0e9004c1136e2a4264925f56885e742bd2b", features = ["test-support"] }
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "d05641ff319c767aae57bea531c42033c7bec2a4", features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Of eframe's default `winit/default`, the two Linux needs: Wayland and X11 (loaded at run time).

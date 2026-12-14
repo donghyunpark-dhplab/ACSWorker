@@ -3,7 +3,7 @@
 A desktop ACS for firmware developers: test the TR-069 (CWMP) client of one or two devices on your
 desk, on Windows and Linux. Part of the DHPLab Worker series.
 
-**Status: 0.1.0 in final checks.** Windows first; Linux is being checked.
+**Status: 0.2.0, for Windows and Linux.** Changes: the [release notes](https://github.com/donghyunpark-dhplab/ACSWorker/releases).
 
 ## What it does
 

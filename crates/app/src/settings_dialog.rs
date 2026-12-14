@@ -14,12 +14,12 @@ use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use acs_core::{AcsConfig, Auth};
-use eframe::egui::{self, Context, RichText, Stroke};
+use eframe::egui::{self, Context, RichText};
 use worker_ui::dialog::{Answer, Dialog, DialogButtons};
 use worker_ui::fold::Fold;
 use worker_ui::icons::{ICON_SMALL, Icon, icon_text};
 use worker_ui::path::{PathText, path_line};
-use worker_ui::theme::{CORNER_RADIUS, ThemeColor};
+use worker_ui::theme::ThemeColor;
 use worker_ui::widgets::{Choice, FormGrid, segmented, text_input};
 
 use crate::i18n::t;
@@ -28,9 +28,6 @@ use crate::text;
 /// Width of the window's content (as SockWorker's new-session window): the group notes fit
 /// on one line.
 const WIDTH: f32 = 560.0;
-
-/// The space above each group's subheading (one value between all groups).
-const GROUP_GAP: f32 = 7.0;
 
 /// The fields as typed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -282,25 +279,51 @@ pub fn bind_choices(interfaces: &[acs_core::Interface]) -> Vec<(String, String)>
     out
 }
 
-/// A one-line password field with the error border when `error` (as `text_input`).
-fn password_input(ui: &mut egui::Ui, value: &mut String, error: bool) -> egui::Response {
-    let mut edit = egui::TextEdit::singleline(value).password(true).desired_width(ui.available_width());
-    if error {
-        let frame = egui::Frame::new()
-            .fill(ui.visuals().text_edit_bg_color())
-            .stroke(Stroke::new(1.0, ui.visuals().error_fg_color))
-            .corner_radius(CORNER_RADIUS)
-            .inner_margin(ui.spacing().button_padding);
-        edit = edit.frame(frame);
-    }
-    ui.add(edit)
+/// The settings window on a wide app window (WIN-1, U-54): two columns, 880 wide outside the
+/// card, 40 between the columns. Below [`TWO_COLUMNS_MIN_WINDOW`] it is one column of [`WIDTH`].
+const TWO_COLUMNS_WIDTH: f32 = 840.0;
+const COLUMN_GUTTER: f32 = 40.0;
+/// The least app window width for two columns.
+const TWO_COLUMNS_MIN_WINDOW: f32 = 1000.0;
+/// The space between two sections of the form, whatever the row gap.
+const SECTION_GAP: f32 = 18.0;
+
+/// The groups of the settings window, in today's order: one column, or two columns broken once
+/// (listening, CA, device login left; Connection Request, file server, XMPP and Advanced right).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Group {
+    Listen,
+    Ca,
+    Login,
+    Cr,
+    Files,
+    Xmpp,
+    AdvancedFiles,
+    AdvancedXmpp,
 }
 
-/// A group's subheading: the strong colour at the body size (the fonts have no bold face, as
-/// WorkerUI's `FactsGrid::heading`), with the one gap above it.
+/// A one-line password field with the error border when `error` (as `text_input`).
+fn password_input(ui: &mut egui::Ui, value: &mut String, error: bool) -> egui::Response {
+    let edit = egui::TextEdit::singleline(value).password(true).desired_width(ui.available_width());
+    ui.add(worker_ui::widgets::text_edit(ui, edit, error))
+}
+
+/// The room above a section's heading: [`SECTION_GAP`] with the row gap.
+fn section_gap(ui: &egui::Ui) -> f32 {
+    SECTION_GAP - ui.spacing().item_spacing.y
+}
+
+/// A group's subheading (TXT-3: Semibold, the strong colour, the body size), with the one gap
+/// above it.
 fn heading(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(GROUP_GAP);
-    ui.add(egui::Label::new(RichText::new(text).strong()).wrap());
+    ui.add_space(section_gap(ui));
+    heading_first(ui, text);
+}
+
+/// A group's subheading without the gap above it (the first group of a column).
+fn heading_first(ui: &mut egui::Ui, text: &str) {
+    let font = worker_ui::fonts::semibold(ui.ctx(), worker_ui::theme::TEXT_BODY);
+    ui.add(egui::Label::new(RichText::new(text).font(font).strong()).wrap());
 }
 
 /// A hint under the input column (WorkerUI 0.3.3 weak text, 4.5:1 in both themes).
@@ -385,8 +408,17 @@ pub fn show(ctx: &Context, open: &mut bool, form: &mut Form, current: &AcsConfig
     if form.ca_needed() && form.ca_ready.is_none() {
         form.ca_ready = Some(form.tls_dir.as_ref().is_some_and(|d| acs_core::ensure_ca(d).is_ok()));
     }
-    let resp = Dialog::new("acs_settings", t("acsset.title"), WIDTH).show(ctx, open, &buttons, |ui| {
-        let labels = [
+    // Two columns on a wide app window (WIN-1), else one.
+    let two_columns = ctx.content_rect().width() >= TWO_COLUMNS_MIN_WINDOW;
+    let width = if two_columns { TWO_COLUMNS_WIDTH } else { WIDTH };
+    let dialog = Dialog::new("acs_settings", t("acsset.title"), width);
+    let resp = dialog.show(ctx, open, &buttons, |ui| {
+        // The groups are drawn by one closure, in one column or (on a wide app window) in two.
+        let grid_for = |ui: &egui::Ui, labels: &[&str], width: f32| {
+            let label_w = FormGrid::label_width_for(ui, labels);
+            FormGrid::new(label_w, (width - label_w - ui.spacing().item_spacing.x).floor())
+        };
+        let all_labels = [
             t("acsset.protocol"),
             t("acsset.bind"),
             t("acsset.port"),
@@ -399,211 +431,310 @@ pub fn show(ctx: &Context, open: &mut bool, form: &mut Form, current: &AcsConfig
             t("acsset.xmpp_domain"),
             t("acsset.xmpp_password"),
         ];
-        let label_w = FormGrid::label_width_for(ui, &labels);
-        let grid = FormGrid::new(label_w, (WIDTH - label_w - ui.spacing().item_spacing.x).floor());
-        let error = |ui: &mut egui::Ui, key: Option<&'static str>| {
-            if let Some(k) = key {
-                grid.error(ui, t(k));
-            }
-        };
-
-        // Listening.
-        ui.add(egui::Label::new(RichText::new(t("acsset.group_listen")).strong()).wrap());
-        // A condition says itself in the group's line, so the window keeps its height (decided
-        // 2026-12-12): no address of this PC, then loopback.
-        let listen = match bind_note(form.bind.trim(), &form.interfaces) {
-            Some("acsset.bind_absent_note") => {
-                crate::i18n::tf("acsset.bind_absent_note", &[("addr", form.bind.trim())])
-            }
-            Some(key) => t(key).to_owned(),
-            None => t("acsset.listen_dir").to_owned(),
-        };
-        note(ui, &listen);
-        grid.row(ui, t("acsset.protocol"), Some(t("acsset.protocol_tip")), None, |ui| {
-            let choices = [Choice::new(false, text::HTTP), Choice::new(true, text::HTTPS)];
-            segmented(ui, "acs_protocol", &mut form.https, &choices);
-        });
-        let choices = bind_choices(&form.interfaces);
-        let list_w = grid.input_width;
-        let bind = grid.row(ui, t("acsset.bind"), Some(t("acsset.bind_tip")), None, |ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // The list only: the field keeps the address as typed or picked. The button has
-                // no text, so its tooltip names it, for the screen reader too (BTN-5). The list
-                // opens under the input column, inside the window (FRM-5).
-                let tip = t("acsset.bind_pick");
-                let pick = ui.add(egui::Button::new(icon_text(Icon::ChevronDown, ICON_SMALL)));
-                pick.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tip));
-                let pick = pick.on_hover_text(tip);
-                egui::Popup::menu(&pick)
-                    .align(egui::RectAlign::BOTTOM_END)
-                    .align_alternatives(&[egui::RectAlign::TOP_END])
-                    .width(list_w)
-                    .show(|ui| {
-                        for (value, label) in &choices {
-                            let on = form.bind.trim() == value;
-                            if ui.selectable_label(on, label).clicked() {
-                                form.bind = value.clone();
-                                form.touched.insert(Field::Bind);
-                            }
-                        }
-                    });
-                text_input(ui, &mut form.bind, "0.0.0.0", shown.bind.is_some())
-            })
-            .inner
-        });
-        touch(&mut form.touched, Field::Bind, &bind.inner);
-        error(ui, shown.bind);
-        let port = grid
-            .row(ui, t("acsset.port"), None, None, |ui| text_input(ui, &mut form.port, "7547", shown.port.is_some()));
-        touch(&mut form.touched, Field::Port, &port.inner);
-        error(ui, shown.port);
-
-        // The test CA, in one place for HTTPS and XMPP over TLS.
-        if form.ca_needed() {
-            heading(ui, t("acsset.group_ca"));
-            note(ui, t("acsset.ca_hint"));
-            let ready = form.ca_ready == Some(true);
-            let ca = form.tls_dir.as_ref().map(|d| d.join(acs_core::CA_FILE));
-            grid.below(ui, |ui| match ca.as_ref().filter(|_| ready) {
-                // U-41 (TST-2): one line when it fits, else broken only after a folder separator; it can be
-                // copied.
-                Some(p) => {
-                    path_line(ui, &p.display().to_string(), PathText::Secondary);
-                }
-                None => {
-                    ui.add(egui::Label::new(RichText::new(t("acsset.ca_not_yet")).small()).wrap());
-                }
-            });
-            let dir = form.tls_dir.clone();
-            grid.below(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let open_dir = ui.add_enabled(ready, egui::Button::new(t("acsset.btn_open_tls")));
-                    if open_dir.clicked()
-                        && let Some(dir) = dir.as_ref()
-                    {
-                        let _ = worker_ui::about::open_file(dir);
-                    }
-                    let regen = ui
-                        .add_enabled(ready, egui::Button::new(t("acsset.btn_regenerate_ca")))
-                        .on_hover_text(t("acsset.regenerate_ca_tip"));
-                    if regen.clicked() {
-                        form.regenerate_ca = true;
-                    }
-                });
-            });
-        }
-
-        // The device login (device to ACS).
-        heading(ui, t("acsset.group_login"));
-        note(ui, spaces_key(&form.username, &form.password).map_or(t("acsset.login_dir"), t));
-        grid.row(ui, t("acsset.method"), None, None, |ui| {
-            let choices = [
-                Choice::new(Auth::None, t("acsset.login_none")),
-                Choice::new(Auth::Basic, text::BASIC),
-                Choice::new(Auth::Digest, text::DIGEST),
-            ];
-            segmented(ui, "acs_login", &mut form.auth, &choices);
-        });
-        let login = form.auth != Auth::None;
-        ui.add_enabled_ui(login, |ui| {
-            let r = grid.row(ui, t("acsset.username"), None, None, |ui| {
-                text_input(ui, &mut form.username, "", shown.username.is_some())
-            });
-            touch(&mut form.touched, Field::Username, &r.inner);
-            error(ui, shown.username);
-            let r = grid.row(ui, t("acsset.password"), None, None, |ui| {
-                password_input(ui, &mut form.password, shown.password.is_some())
-            });
-            touch(&mut form.touched, Field::Password, &r.inner);
-            error(ui, shown.password);
-        });
-
-        // The Connection Request account (ACS to device).
-        heading(ui, text::CONNECTION_REQUEST);
-        note(ui, spaces_key(&form.cr_username, &form.cr_password).map_or(t("acsset.cr_dir"), t));
-        grid.row(ui, t("acsset.username"), None, None, |ui| text_input(ui, &mut form.cr_username, "", false));
-        grid.row(ui, t("acsset.password"), None, None, |ui| password_input(ui, &mut form.cr_password, false));
-
-        // The file server's folder (its port is under Advanced).
-        heading(ui, t("acsset.group_files"));
-        if let Some(dir) = crate::folder_pick::take() {
-            form.files_dir = dir.display().to_string();
-            form.touched.insert(Field::FilesDir);
-        }
-        let folder = grid.row(ui, t("acsset.folder"), Some(t("acsset.files_dir_tip")), None, |ui| {
-            if !crate::folder_pick::available() {
-                return text_input(ui, &mut form.files_dir, "", shown.files_dir.is_some());
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let browse = ui.add_enabled(!crate::folder_pick::is_open(), egui::Button::new(t("acsset.btn_browse")));
-                if browse.clicked() {
-                    crate::folder_pick::open(ui.ctx(), t("acsset.files_dir").to_string(), form.files_dir());
-                }
-                text_input(ui, &mut form.files_dir, "", shown.files_dir.is_some())
-            })
-            .inner
-        });
-        // The whole path under the mouse, as the field is narrow (N-D5).
-        let path = form.files_dir.trim();
-        let folder_field = if path.is_empty() { folder.inner } else { folder.inner.on_hover_text(path) };
-        touch(&mut form.touched, Field::FilesDir, &folder_field);
-        error(ui, shown.files_dir);
-
-        // XMPP.
-        heading(ui, text::XMPP);
-        grid.below(ui, |ui| {
-            ui.checkbox(&mut form.xmpp, t("acsset.xmpp_on")).on_hover_text(t("acsset.xmpp_tip"));
-        });
-        // Under its check box, on the inputs' line (FRM-1, CK-29).
-        grid.below(ui, |ui| note(ui, t("acsset.xmpp_note")));
-        ui.add_enabled_ui(form.xmpp, |ui| {
-            grid.below(ui, |ui| {
-                ui.checkbox(&mut form.xmpp_tls, t("acsset.xmpp_tls")).on_hover_text(t("acsset.xmpp_tls_tip"));
-            });
-        });
-        if form.xmpp && !form.xmpp_tls {
-            grid.below(ui, |ui| warning(ui, t("acsset.xmpp_tls_off")));
-        }
-
-        // Advanced: what the defaults are enough for (CK-2). Dimmed as their options are (U-15).
-        ui.add_space(GROUP_GAP);
-        // Open while it holds a problem (e.g. the ACS port typed equal to the XMPP port): the red
-        // line must be in view, not only in [Save]'s tooltip.
         let advanced_problem =
             problems.file_port.is_some() || problems.xmpp_port.is_some() || problems.xmpp_domain.is_some();
-        Fold::new(t("acsset.advanced"))
+        let mut group = |ui: &mut egui::Ui, grid: &FormGrid, g: Group, first: bool| {
+            let error = |ui: &mut egui::Ui, key: Option<&'static str>| {
+                if let Some(k) = key {
+                    grid.error(ui, t(k));
+                }
+            };
+            let head = |ui: &mut egui::Ui, text: &str| {
+                if first {
+                    heading_first(ui, text);
+                } else {
+                    heading(ui, text);
+                }
+            };
+            match g {
+                Group::Listen => {
+                    head(ui, t("acsset.group_listen"));
+                    // A condition says itself in the group's line, so the window keeps its height
+                    // (decided 2026-12-12): no address of this PC, then loopback.
+                    let listen = match bind_note(form.bind.trim(), &form.interfaces) {
+                        Some("acsset.bind_absent_note") => {
+                            crate::i18n::tf("acsset.bind_absent_note", &[("addr", form.bind.trim())])
+                        }
+                        Some(key) => t(key).to_owned(),
+                        None => t("acsset.listen_dir").to_owned(),
+                    };
+                    note(ui, &listen);
+                    grid.row(ui, t("acsset.protocol"), Some(t("acsset.protocol_tip")), None, |ui| {
+                        let choices = [Choice::new(false, text::HTTP), Choice::new(true, text::HTTPS)];
+                        segmented(ui, "acs_protocol", &mut form.https, &choices);
+                    });
+                    let choices = bind_choices(&form.interfaces);
+                    let list_w = grid.input_width;
+                    let bind = grid.row(ui, t("acsset.bind"), Some(t("acsset.bind_tip")), None, |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            // The list only: the field keeps the address as typed or picked. The
+                            // button has no text, so its tooltip names it, for the screen reader too
+                            // (BTN-5). The list opens under the input column, inside the window
+                            // (FRM-5).
+                            let tip = t("acsset.bind_pick");
+                            let pick = ui.add(egui::Button::new(icon_text(Icon::ChevronDown, ICON_SMALL)));
+                            pick.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tip));
+                            let pick = pick.on_hover_text(tip);
+                            egui::Popup::menu(&pick)
+                                .align(egui::RectAlign::BOTTOM_END)
+                                .align_alternatives(&[egui::RectAlign::TOP_END])
+                                .width(list_w)
+                                .show(|ui| {
+                                    for (value, label) in &choices {
+                                        let on = form.bind.trim() == value;
+                                        if ui.selectable_label(on, label).clicked() {
+                                            form.bind = value.clone();
+                                            form.touched.insert(Field::Bind);
+                                        }
+                                    }
+                                });
+                            text_input(ui, &mut form.bind, "0.0.0.0", shown.bind.is_some())
+                        })
+                        .inner
+                    });
+                    touch(&mut form.touched, Field::Bind, &bind.inner);
+                    error(ui, shown.bind);
+                    let port = grid.row(ui, t("acsset.port"), None, None, |ui| {
+                        text_input(ui, &mut form.port, "7547", shown.port.is_some())
+                    });
+                    touch(&mut form.touched, Field::Port, &port.inner);
+                    error(ui, shown.port);
+                }
+                // The test CA, in one place for HTTPS and XMPP over TLS.
+                Group::Ca => {
+                    if !form.ca_needed() {
+                        return;
+                    }
+                    head(ui, t("acsset.group_ca"));
+                    note(ui, t("acsset.ca_hint"));
+                    let ready = form.ca_ready == Some(true);
+                    let ca = form.tls_dir.as_ref().map(|d| d.join(acs_core::CA_FILE));
+                    grid.below(ui, |ui| match ca.as_ref().filter(|_| ready) {
+                        // U-41 (TST-2): one line when it fits, else broken only after a folder
+                        // separator; it can be copied.
+                        Some(p) => {
+                            path_line(ui, &p.display().to_string(), PathText::Secondary);
+                        }
+                        None => {
+                            ui.add(egui::Label::new(RichText::new(t("acsset.ca_not_yet")).small()).wrap());
+                        }
+                    });
+                    let dir = form.tls_dir.clone();
+                    grid.below(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let open_dir = ui.add_enabled(
+                                ready,
+                                egui::Button::new(worker_ui::widgets::button_text(ui, t("acsset.btn_open_tls"))),
+                            );
+                            if open_dir.clicked()
+                                && let Some(dir) = dir.as_ref()
+                            {
+                                let _ = worker_ui::about::open_file(dir);
+                            }
+                            let regen = ui
+                                .add_enabled(
+                                    ready,
+                                    egui::Button::new(worker_ui::widgets::button_text(
+                                        ui,
+                                        t("acsset.btn_regenerate_ca"),
+                                    )),
+                                )
+                                .on_hover_text(t("acsset.regenerate_ca_tip"));
+                            if regen.clicked() {
+                                form.regenerate_ca = true;
+                            }
+                        });
+                    });
+                }
+                // The device login (device to ACS).
+                Group::Login => {
+                    head(ui, t("acsset.group_login"));
+                    note(ui, spaces_key(&form.username, &form.password).map_or(t("acsset.login_dir"), t));
+                    grid.row(ui, t("acsset.method"), None, None, |ui| {
+                        let choices = [
+                            Choice::new(Auth::None, t("acsset.login_none")),
+                            Choice::new(Auth::Basic, text::BASIC),
+                            Choice::new(Auth::Digest, text::DIGEST),
+                        ];
+                        segmented(ui, "acs_login", &mut form.auth, &choices);
+                    });
+                    let login = form.auth != Auth::None;
+                    ui.add_enabled_ui(login, |ui| {
+                        let r = grid.row(ui, t("acsset.username"), None, None, |ui| {
+                            text_input(ui, &mut form.username, "", shown.username.is_some())
+                        });
+                        touch(&mut form.touched, Field::Username, &r.inner);
+                        error(ui, shown.username);
+                        let r = grid.row(ui, t("acsset.password"), None, None, |ui| {
+                            password_input(ui, &mut form.password, shown.password.is_some())
+                        });
+                        touch(&mut form.touched, Field::Password, &r.inner);
+                        error(ui, shown.password);
+                    });
+                }
+                // The Connection Request account (ACS to device).
+                Group::Cr => {
+                    head(ui, text::CONNECTION_REQUEST);
+                    note(ui, spaces_key(&form.cr_username, &form.cr_password).map_or(t("acsset.cr_dir"), t));
+                    grid.row(ui, t("acsset.username"), None, None, |ui| {
+                        text_input(ui, &mut form.cr_username, "", false)
+                    });
+                    grid.row(ui, t("acsset.password"), None, None, |ui| {
+                        password_input(ui, &mut form.cr_password, false)
+                    });
+                }
+                // The file server's folder (its port is under Advanced).
+                Group::Files => {
+                    head(ui, t("acsset.group_files"));
+                    if let Some(dir) = crate::folder_pick::take() {
+                        form.files_dir = dir.display().to_string();
+                        form.touched.insert(Field::FilesDir);
+                    }
+                    let folder = grid.row(ui, t("acsset.folder"), Some(t("acsset.files_dir_tip")), None, |ui| {
+                        if !crate::folder_pick::available() {
+                            return text_input(ui, &mut form.files_dir, "", shown.files_dir.is_some());
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let browse = ui.add_enabled(
+                                !crate::folder_pick::is_open(),
+                                egui::Button::new(worker_ui::widgets::button_text(ui, t("acsset.btn_browse"))),
+                            );
+                            if browse.clicked() {
+                                crate::folder_pick::open(ui.ctx(), t("acsset.files_dir").to_string(), form.files_dir());
+                            }
+                            text_input(ui, &mut form.files_dir, "", shown.files_dir.is_some())
+                        })
+                        .inner
+                    });
+                    // The whole path under the mouse, as the field is narrow (N-D5).
+                    let path = form.files_dir.trim();
+                    let folder_field = if path.is_empty() { folder.inner } else { folder.inner.on_hover_text(path) };
+                    touch(&mut form.touched, Field::FilesDir, &folder_field);
+                    error(ui, shown.files_dir);
+                }
+                Group::Xmpp => {
+                    head(ui, text::XMPP);
+                    grid.below(ui, |ui| {
+                        worker_ui::widgets::checkbox(ui, &mut form.xmpp, t("acsset.xmpp_on"))
+                            .on_hover_text(t("acsset.xmpp_tip"));
+                    });
+                    // Under its check box, on the inputs' line (FRM-1, CK-29).
+                    grid.below(ui, |ui| note(ui, t("acsset.xmpp_note")));
+                    ui.add_enabled_ui(form.xmpp, |ui| {
+                        grid.below(ui, |ui| {
+                            worker_ui::widgets::checkbox(ui, &mut form.xmpp_tls, t("acsset.xmpp_tls"))
+                                .on_hover_text(t("acsset.xmpp_tls_tip"));
+                        });
+                    });
+                    if form.xmpp && !form.xmpp_tls {
+                        grid.below(ui, |ui| warning(ui, t("acsset.xmpp_tls_off")));
+                    }
+                }
+                // Advanced, the file server's part.
+                Group::AdvancedFiles => {
+                    ui.add_enabled_ui(form.files_dir().is_some(), |ui| {
+                        let r = grid.row(ui, t("acsset.file_port"), None, None, |ui| {
+                            text_input(ui, &mut form.file_port, "7548", shown.file_port.is_some())
+                        });
+                        touch(&mut form.touched, Field::FilePort, &r.inner);
+                        error(ui, shown.file_port);
+                    });
+                }
+                // Advanced, the XMPP part.
+                Group::AdvancedXmpp => {
+                    ui.add_enabled_ui(form.xmpp, |ui| {
+                        let r = grid.row(ui, t("acsset.xmpp_port"), None, None, |ui| {
+                            text_input(ui, &mut form.xmpp_port, "5222", shown.xmpp_port.is_some())
+                        });
+                        touch(&mut form.touched, Field::XmppPort, &r.inner);
+                        error(ui, shown.xmpp_port);
+                        let r = grid.row(ui, t("acsset.xmpp_domain"), Some(t("acsset.xmpp_domain_tip")), None, |ui| {
+                            text_input(
+                                ui,
+                                &mut form.xmpp_domain,
+                                acs_core::DEFAULT_XMPP_DOMAIN,
+                                shown.xmpp_domain.is_some(),
+                            )
+                        });
+                        touch(&mut form.touched, Field::XmppDomain, &r.inner);
+                        error(ui, shown.xmpp_domain);
+                        grid.row(ui, t("acsset.xmpp_password"), None, None, |ui| {
+                            password_input(ui, &mut form.xmpp_password, false)
+                        });
+                        hint(grid, ui, t("acsset.xmpp_password_hint"));
+                    });
+                }
+            }
+        };
+        // Advanced: what the defaults are enough for (CK-2). Dimmed as their options are (U-15).
+        // Open while it holds a problem (e.g. the ACS port typed equal to the XMPP port): the red
+        // line must be in view, not only in [Save]'s tooltip.
+        let fold = Fold::new(t("acsset.advanced"))
             .id_salt("acs_advanced")
-            .open(advanced_open.or(advanced_problem.then_some(true)))
-            .show_unindented(ui, |ui| {
-                ui.add_enabled_ui(form.files_dir().is_some(), |ui| {
-                    let r = grid.row(ui, t("acsset.file_port"), None, None, |ui| {
-                        text_input(ui, &mut form.file_port, "7548", shown.file_port.is_some())
-                    });
-                    touch(&mut form.touched, Field::FilePort, &r.inner);
-                    error(ui, shown.file_port);
-                });
-                ui.add_enabled_ui(form.xmpp, |ui| {
-                    let r = grid.row(ui, t("acsset.xmpp_port"), None, None, |ui| {
-                        text_input(ui, &mut form.xmpp_port, "5222", shown.xmpp_port.is_some())
-                    });
-                    touch(&mut form.touched, Field::XmppPort, &r.inner);
-                    error(ui, shown.xmpp_port);
-                    let r = grid.row(ui, t("acsset.xmpp_domain"), Some(t("acsset.xmpp_domain_tip")), None, |ui| {
-                        text_input(
-                            ui,
-                            &mut form.xmpp_domain,
-                            acs_core::DEFAULT_XMPP_DOMAIN,
-                            shown.xmpp_domain.is_some(),
-                        )
-                    });
-                    touch(&mut form.touched, Field::XmppDomain, &r.inner);
-                    error(ui, shown.xmpp_domain);
-                    grid.row(ui, t("acsset.xmpp_password"), None, None, |ui| {
-                        password_input(ui, &mut form.xmpp_password, false)
-                    });
-                    hint(&grid, ui, t("acsset.xmpp_password_hint"));
-                });
+            .open(advanced_open.or(advanced_problem.then_some(true)));
+        let mut fold = Some(fold);
+        if two_columns {
+            // Today's order broken once (WIN-1): listening, CA, device login left; Connection
+            // Request, file server, XMPP and Advanced right. Each column is one grid; the right
+            // column's own labels are short, so the folder field keeps 220 and more next to its
+            // button, and Advanced has its own label column inside the fold.
+            worker_ui::widgets::two_columns(ui, width, COLUMN_GUTTER, |ui, side, column| match side {
+                worker_ui::widgets::Side::Left => {
+                    let left = grid_for(
+                        ui,
+                        &[
+                            t("acsset.protocol"),
+                            t("acsset.bind"),
+                            t("acsset.port"),
+                            t("acsset.method"),
+                            t("acsset.username"),
+                            t("acsset.password"),
+                        ],
+                        column,
+                    );
+                    for (i, g) in [Group::Listen, Group::Ca, Group::Login].into_iter().enumerate() {
+                        group(ui, &left, g, i == 0);
+                    }
+                }
+                worker_ui::widgets::Side::Right => {
+                    let right = grid_for(ui, &[t("acsset.username"), t("acsset.password"), t("acsset.folder")], column);
+                    let advanced = grid_for(
+                        ui,
+                        &[
+                            t("acsset.file_port"),
+                            t("acsset.xmpp_port"),
+                            t("acsset.xmpp_domain"),
+                            t("acsset.xmpp_password"),
+                        ],
+                        column,
+                    );
+                    for (i, g) in [Group::Cr, Group::Files, Group::Xmpp].into_iter().enumerate() {
+                        group(ui, &right, g, i == 0);
+                    }
+                    ui.add_space(section_gap(ui));
+                    if let Some(fold) = fold.take() {
+                        fold.show_unindented(ui, |ui| {
+                            group(ui, &advanced, Group::AdvancedFiles, false);
+                            group(ui, &advanced, Group::AdvancedXmpp, false);
+                        });
+                    }
+                }
             });
+        } else {
+            let grid = grid_for(ui, &all_labels, width);
+            for (i, g) in
+                [Group::Listen, Group::Ca, Group::Login, Group::Cr, Group::Files, Group::Xmpp].into_iter().enumerate()
+            {
+                group(ui, &grid, g, i == 0);
+            }
+            ui.add_space(section_gap(ui));
+            if let Some(fold) = fold.take() {
+                fold.show_unindented(ui, |ui| {
+                    group(ui, &grid, Group::AdvancedFiles, false);
+                    group(ui, &grid, Group::AdvancedXmpp, false);
+                });
+            }
+        }
     })?;
     if resp.answer == Some(Answer::Primary) { form.to_config() } else { None }
 }
@@ -800,11 +931,11 @@ mod tests {
 mod measure {
     use super::*;
 
-    /// The app window's default size (main.rs).
-    const SCREEN: egui::Vec2 = egui::vec2(1200.0, 760.0);
+    /// The app window's default size (main.rs): two columns (WIN-1).
+    const SCREEN: egui::Vec2 = egui::vec2(crate::WINDOW_SIZE[0], crate::WINDOW_SIZE[1]);
 
     /// The tallest the settings window may be: the room a dialog has in the default window
-    /// (760 - 2 x DIALOG_SCREEN_MARGIN = 736) less 16 for fonts that set taller lines.
+    /// (850 - 2 x DIALOG_SCREEN_MARGIN = 818) less 16 for fonts that set taller lines.
     const LIMIT: f32 = SCREEN.y - 2.0 * worker_ui::dialog::DIALOG_SCREEN_MARGIN - 16.0;
 
     /// The settings window in `screen_h`: opened as `first`, then (if given) changed to `then`

@@ -5,7 +5,7 @@
 use std::time::SystemTime;
 
 use acs_core::{Device, DeviceKey};
-use eframe::egui::{self, Align, Rect, Sense, TextStyle, Ui, pos2, vec2};
+use eframe::egui::{self, Align, Rect, TextStyle, Ui, pos2};
 use worker_ui::table::{Column, ColumnHeadings, Columns, paint_selected_row, shown_value_width};
 use worker_ui::value::fit_value;
 use worker_ui::widgets::text_width;
@@ -93,35 +93,34 @@ pub fn show(
         .collect();
     let cols = Columns::with_default_gap(PAD, &columns);
     let width = cols.right(columns.len() - 1) + PAD;
-    let row_h = ui.spacing().interact_size.y;
     let mut drawn = Drawn::default();
 
+    // The series' row heights, rows touching (LOG-6); values in the strong colour (COL-3).
     egui::ScrollArea::both().id_salt("devices").max_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
-        let (head, _) = ui.allocate_exact_size(vec2(width, heads.height() + 6.0), Sense::hover());
-        drawn.headings = heads.paint(ui, head, &cols);
-        let line_y = head.bottom() - 0.5;
-        ui.painter().hline(head.x_range(), line_y, ui.visuals().widgets.noninteractive.bg_stroke);
-        for (n, (row, device)) in rows.iter().zip(devices).enumerate() {
-            let (rect, resp) = ui.allocate_exact_size(vec2(width, row_h), Sense::click());
-            if selected == Some(&device.key) {
-                paint_selected_row(ui, rect);
+        worker_ui::table::rows(ui, |ui| {
+            drawn.headings = worker_ui::table::heading_row(ui, &heads, &cols, width).1;
+            for (n, (row, device)) in rows.iter().zip(devices).enumerate() {
+                let (rect, resp) = worker_ui::table::data_row(ui, width);
+                if selected == Some(&device.key) {
+                    paint_selected_row(ui, rect);
+                }
+                if resp.clicked() {
+                    drawn.clicked = Some(n);
+                }
+                let color = ui.visuals().strong_text_color();
+                for (i, value) in row.iter().enumerate() {
+                    let galley = fit_value(ui, value.as_str(), cols.width(i));
+                    let y = rect.center().y - galley.size().y / 2.0;
+                    let x = rect.left() + cols.text_x(i, galley.size().x);
+                    ui.painter().galley(pos2(x, y), galley, color);
+                }
+                // Only the events column is cut ("…"); its whole value shows on hover.
+                if text_width(ui, &row[EVENTS], TextStyle::Body) > cols.width(EVENTS) {
+                    resp.on_hover_text(row[EVENTS].as_str());
+                }
+                drawn.rows.push(rect);
             }
-            if resp.clicked() {
-                drawn.clicked = Some(n);
-            }
-            let color = ui.visuals().text_color();
-            for (i, value) in row.iter().enumerate() {
-                let galley = fit_value(ui, value.as_str(), cols.width(i));
-                let y = rect.center().y - galley.size().y / 2.0;
-                let x = rect.left() + cols.text_x(i, galley.size().x);
-                ui.painter().galley(pos2(x, y), galley, color);
-            }
-            // Only the events column is cut ("…"); its whole value shows on hover.
-            if text_width(ui, &row[EVENTS], TextStyle::Body) > cols.width(EVENTS) {
-                resp.on_hover_text(row[EVENTS].as_str());
-            }
-            drawn.rows.push(rect);
-        }
+        });
     });
     drawn
 }

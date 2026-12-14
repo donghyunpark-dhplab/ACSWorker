@@ -22,7 +22,7 @@ mod value_dialog;
 use eframe::egui;
 
 /// The default and the least window size.
-pub const WINDOW_SIZE: [f32; 2] = [1200.0, 760.0];
+pub const WINDOW_SIZE: [f32; 2] = [1200.0, 850.0];
 pub const WINDOW_MIN_SIZE: [f32; 2] = [720.0, 420.0];
 
 fn main() -> eframe::Result {
@@ -45,6 +45,7 @@ fn main() -> eframe::Result {
             for w in &report.warnings {
                 log::warn!("{w}");
             }
+            log::info!("{}", report.summary);
             theme::apply(&cc.egui_ctx);
             Ok(Box::new(app::App::new(&cc.egui_ctx, settings::config_dir())))
         }),

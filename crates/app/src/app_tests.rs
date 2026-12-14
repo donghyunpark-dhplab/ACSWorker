@@ -330,3 +330,42 @@ fn the_same_settings_are_written_again_after_a_failed_write() {
     assert!(dir.join(crate::settings::FILE_NAME).is_file());
     let _ = std::fs::remove_file(&blocked);
 }
+
+/// SRF-2: behind an open card the scrim is the only shade, once. The panels (toolbar, status bar,
+/// device area) keep opaque fills while their content is disabled; a root `Ui` disabled before
+/// them drew the fills half transparent, and the window behind the card far darker.
+#[test]
+fn the_scrim_is_the_only_shade_behind_an_open_card() {
+    for theme in [egui::Theme::Light, egui::Theme::Dark] {
+        let (ctx, mut app) = started(&format!("scrim-{theme:?}"));
+        ctx.set_theme(theme);
+        app.open_settings();
+        let mut out = None;
+        // Enough passes for the scrim's fade-in to end.
+        for _ in 0..60 {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1200.0, 760.0))),
+                ..Default::default()
+            };
+            let mut o = ctx.run_ui(input, |ui| app.show(ui));
+            o.textures_delta.clear();
+            out = Some(o);
+        }
+        fn walk(s: &egui::Shape, found: &mut Vec<egui::Color32>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, found)),
+                egui::Shape::Rect(r) if r.rect.width() >= 1000.0 && r.rect.height() >= 30.0 => found.push(r.fill),
+                _ => {}
+            }
+        }
+        let mut large = Vec::new();
+        for c in &out.unwrap().shapes {
+            walk(&c.shape, &mut large);
+        }
+        let scrim = worker_ui::card::scrim_color(&ctx);
+        assert_eq!(large.iter().filter(|c| **c == scrim).count(), 1, "{theme:?}: one scrim: {large:?}");
+        let panels: Vec<_> = large.iter().filter(|c| **c != scrim).collect();
+        assert!(panels.len() >= 3, "{theme:?}: toolbar, status bar, device area: {large:?}");
+        assert!(panels.iter().all(|c| c.a() == 255), "{theme:?}: opaque panel fills: {large:?}");
+    }
+}

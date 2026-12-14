@@ -6,7 +6,7 @@ use std::path::Path;
 
 use eframe::egui::{Context, RichText};
 use worker_ui::dialog::{Answer, Dialog, DialogButtons};
-use worker_ui::widgets::FormGrid;
+use worker_ui::widgets::{self, FormGrid};
 
 use crate::i18n::{t, tf};
 
@@ -73,7 +73,7 @@ pub fn show(ctx: &Context, open: &mut bool, form: &mut Form) -> bool {
         grid.row(ui, t("download.file_type"), None, None, |ui| {
             ui.vertical(|ui| {
                 for (i, ft) in FILE_TYPES.iter().enumerate() {
-                    ui.radio_value(&mut form.file_type, i, *ft);
+                    widgets::radio_value(ui, &mut form.file_type, i, *ft);
                 }
             });
         });

@@ -1986,7 +1986,7 @@ wl-clipboard-rs 0.9.5
   Platform     : Linux only
   Licence text : [L137]
 
-worker-ui 0.3.4
+worker-ui 0.4.0
   Licence used : MIT
   Declared     : MIT OR Apache-2.0
   Source       : https://github.com/donghyunpark-dhplab/WorkerUI
@@ -2171,7 +2171,7 @@ Embedded assets
 
 Lucide icon font (subset) 1.82.0
   From         : lucide-static (npm package), font/lucide.ttf
-  Embedded in  : worker-ui 0.3.4
+  Embedded in  : worker-ui 0.4.0
   Licence      : ISC (the icons derived from Feather, listed in the licence text, are also under MIT)
   Source       : https://registry.npmjs.org/lucide-static/-/lucide-static-1.82.0.tgz
   Licence text : [E1]
@@ -8674,7 +8674,7 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 [L138] MIT   (file name: LICENSE-MIT)
 Applies to 1 component:
-  worker-ui 0.3.4
+  worker-ui 0.4.0
 ------------------------------------------------------------------------------
 
 MIT License

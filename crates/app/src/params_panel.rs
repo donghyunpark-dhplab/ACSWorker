@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use acs_core::{Answer, Device, Failure, Job, JobState, Param, Params, Request};
-use eframe::egui::{self, Align, FontFamily, FontId, Rect, RichText, Sense, TextStyle, Ui, pos2, vec2};
+use eframe::egui::{self, Align, FontFamily, FontId, Rect, RichText, TextStyle, Ui, pos2};
 use worker_ui::fold::fold_icon;
 use worker_ui::fonts::ICON_FAMILY;
 use worker_ui::icons::IconGlyph;
@@ -202,7 +202,8 @@ pub fn show(
 
     // The buttons. A disabled one says why (BTN-5).
     ui.horizontal(|ui| {
-        let r = ui.button(t("params.btn_read_all")).on_hover_text(tf("params.read_all_tip", &[("root", root)]));
+        let r = worker_ui::widgets::button(ui, t("params.btn_read_all"))
+            .on_hover_text(tf("params.read_all_tip", &[("root", root)]));
         if r.clicked() {
             actions.push(Action::Queue(Request::GetNames { path: root.to_owned(), next_level: false }));
             actions.push(Action::Queue(Request::GetValues { names: vec![root.to_owned()] }));
@@ -212,7 +213,7 @@ pub fn show(
         let sel = selected.as_ref();
         let set_ok = sel.is_some_and(|(n, p)| can_set(n, p));
         let r = ui
-            .add_enabled(set_ok, egui::Button::new(t("params.btn_set_value")))
+            .add_enabled(set_ok, egui::Button::new(worker_ui::widgets::button_text(ui, t("params.btn_set_value"))))
             .on_hover_text(t("params.set_value_tip"))
             .on_disabled_hover_text(t("params.set_value_off_tip"));
         if r.clicked()
@@ -223,7 +224,7 @@ pub fn show(
         drawn.set_value = Some(r.rect);
         let add_ok = sel.is_some_and(|(n, p)| can_add(n, p));
         let r = ui
-            .add_enabled(add_ok, egui::Button::new(t("params.btn_add_object")))
+            .add_enabled(add_ok, egui::Button::new(worker_ui::widgets::button_text(ui, t("params.btn_add_object"))))
             .on_hover_text(t("params.add_object_tip"))
             .on_disabled_hover_text(t("params.add_object_off_tip"));
         if r.clicked()
@@ -234,7 +235,7 @@ pub fn show(
         drawn.add_object = Some(r.rect);
         let del_ok = sel.is_some_and(|(n, p)| can_delete(n, p));
         let r = ui
-            .add_enabled(del_ok, egui::Button::new(t("params.btn_delete_object")))
+            .add_enabled(del_ok, egui::Button::new(worker_ui::widgets::button_text(ui, t("params.btn_delete_object"))))
             .on_hover_text(t("params.delete_object_tip"))
             .on_disabled_hover_text(t("params.delete_object_off_tip"));
         if r.clicked()
@@ -247,7 +248,8 @@ pub fn show(
     let waiting = jobs.iter().filter(|j| matches!(j.state, JobState::Queued | JobState::Sent)).count();
     if waiting > 0 {
         let key = if callable { "params.waiting_call" } else { "params.waiting" };
-        ui.label(RichText::new(count(key, waiting)).weak());
+        // A count, in the normal colour (COL-3).
+        ui.label(count(key, waiting));
     }
 
     // The requests, newest last, at the bottom of the panel.
@@ -263,7 +265,7 @@ pub fn show(
     } else {
         let headings = [t("params.col_name"), t("params.col_value"), t("params.col_type"), t("params.col_writable")];
         let heads = ColumnHeadings::new(ui, &headings);
-        let row_h = ui.spacing().interact_size.y;
+        let row_h = worker_ui::table::ROW_HEIGHT;
         // Widths over every known name, not only the rows in view: opening an object does not move
         // the columns.
         let name_w = params
@@ -298,50 +300,51 @@ pub fn show(
         let cols = Columns::with_default_gap(PAD, &columns);
         let width = cols.right(columns.len() - 1) + PAD;
         let room = (ui.available_height() - jobs_h).max(row_h * 3.0);
+        // The series' row heights, rows touching (LOG-6); values in the strong colour (COL-3).
         egui::ScrollArea::both().id_salt("params").max_height(room).auto_shrink([false, false]).show(ui, |ui| {
-            let (head, _) = ui.allocate_exact_size(vec2(width, heads.height() + 6.0), Sense::hover());
-            heads.paint(ui, head, &cols);
-            ui.painter().hline(head.x_range(), head.bottom() - 0.5, ui.visuals().widgets.noninteractive.bg_stroke);
-            for (i, (name, p)) in rows.iter().enumerate() {
-                let (rect, resp) = ui.allocate_exact_size(vec2(width, row_h), Sense::click());
-                if view.selected.as_deref() == Some(name.as_str()) {
-                    paint_selected_row(ui, rect);
-                }
-                let color = ui.visuals().text_color();
-                let x0 = rect.left() + cols.left(0) + INDENT * depth(name) as f32;
-                if is_object(name) {
-                    let glyph = fold_icon(view.is_open(name, root)).glyph().to_string();
-                    let font = FontId::new(12.0, FontFamily::Name(ICON_FAMILY.into()));
-                    ui.painter().text(pos2(x0, rect.center().y), egui::Align2::LEFT_CENTER, glyph, font, color);
-                }
-                let g = fit_value(ui, label(name), cols.width(0));
-                ui.painter().galley(pos2(x0 + INDENT, rect.center().y - g.size().y / 2.0), g, color);
-                for (c, v) in values.iter().enumerate() {
-                    let g = fit_value(ui, v[i].as_str(), cols.width(c + 1));
-                    ui.painter().galley(
-                        pos2(rect.left() + cols.left(c + 1), rect.center().y - g.size().y / 2.0),
-                        g,
-                        color,
-                    );
-                }
-                let resp = resp.on_hover_text(name.as_str());
-                if resp.clicked() {
-                    view.selected = Some((*name).clone());
-                    // The chevron, or a click on an object's row twice, opens or closes it.
-                    let on_chevron = resp.interact_pointer_pos().is_some_and(|at| at.x < x0 + INDENT);
-                    if is_object(name) && on_chevron {
-                        view.toggle(name, root);
+            worker_ui::table::rows(ui, |ui| {
+                worker_ui::table::heading_row(ui, &heads, &cols, width);
+                for (i, (name, p)) in rows.iter().enumerate() {
+                    let (rect, resp) = worker_ui::table::data_row(ui, width);
+                    if view.selected.as_deref() == Some(name.as_str()) {
+                        paint_selected_row(ui, rect);
                     }
-                }
-                if resp.double_clicked() {
+                    let color = ui.visuals().strong_text_color();
+                    let x0 = rect.left() + cols.left(0) + INDENT * depth(name) as f32;
                     if is_object(name) {
-                        view.toggle(name, root);
-                    } else if can_set(name, p) {
-                        actions.push(Action::EditValue((*name).clone()));
+                        let glyph = fold_icon(view.is_open(name, root)).glyph().to_string();
+                        let font = FontId::new(12.0, FontFamily::Name(ICON_FAMILY.into()));
+                        ui.painter().text(pos2(x0, rect.center().y), egui::Align2::LEFT_CENTER, glyph, font, color);
                     }
+                    let g = fit_value(ui, label(name), cols.width(0));
+                    ui.painter().galley(pos2(x0 + INDENT, rect.center().y - g.size().y / 2.0), g, color);
+                    for (c, v) in values.iter().enumerate() {
+                        let g = fit_value(ui, v[i].as_str(), cols.width(c + 1));
+                        ui.painter().galley(
+                            pos2(rect.left() + cols.left(c + 1), rect.center().y - g.size().y / 2.0),
+                            g,
+                            color,
+                        );
+                    }
+                    let resp = resp.on_hover_text(name.as_str());
+                    if resp.clicked() {
+                        view.selected = Some((*name).clone());
+                        // The chevron, or a click on an object's row twice, opens or closes it.
+                        let on_chevron = resp.interact_pointer_pos().is_some_and(|at| at.x < x0 + INDENT);
+                        if is_object(name) && on_chevron {
+                            view.toggle(name, root);
+                        }
+                    }
+                    if resp.double_clicked() {
+                        if is_object(name) {
+                            view.toggle(name, root);
+                        } else if can_set(name, p) {
+                            actions.push(Action::EditValue((*name).clone()));
+                        }
+                    }
+                    drawn.rows.push(((*name).clone(), rect));
                 }
-                drawn.rows.push(((*name).clone(), rect));
-            }
+            });
         });
     }
 

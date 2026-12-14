@@ -62,7 +62,7 @@ pub fn show(ui: &mut Ui, acs_on: bool, files_on: bool, cr: Option<&(SystemTime, 
     let mut drawn = Drawn::default();
     ui.horizontal(|ui| {
         let r = ui
-            .add_enabled(acs_on, egui::Button::new(text::CONNECTION_REQUEST))
+            .add_enabled(acs_on, egui::Button::new(worker_ui::widgets::button_text(ui, text::CONNECTION_REQUEST)))
             .on_hover_text(t("cmd.cr_tip"))
             .on_disabled_hover_text(t("cmd.acs_off_tip"));
         if r.clicked() {
@@ -70,18 +70,18 @@ pub fn show(ui: &mut Ui, acs_on: bool, files_on: bool, cr: Option<&(SystemTime, 
         }
         drawn.cr = Some(r.rect);
         ui.separator();
-        let r = ui.button(t("cmd.btn_restart")).on_hover_text(t("cmd.restart_tip"));
+        let r = worker_ui::widgets::button(ui, t("cmd.btn_restart")).on_hover_text(t("cmd.restart_tip"));
         if r.clicked() {
             pressed = Some(Command::Restart);
         }
         drawn.restart = Some(r.rect);
-        let r = ui.button(t("cmd.btn_factory_reset")).on_hover_text(t("cmd.factory_reset_tip"));
+        let r = worker_ui::widgets::button(ui, t("cmd.btn_factory_reset")).on_hover_text(t("cmd.factory_reset_tip"));
         if r.clicked() {
             pressed = Some(Command::FactoryReset);
         }
         drawn.reset = Some(r.rect);
         let r = ui
-            .add_enabled(files_on, egui::Button::new(t("cmd.btn_download")))
+            .add_enabled(files_on, egui::Button::new(worker_ui::widgets::button_text(ui, t("cmd.btn_download"))))
             .on_hover_text(t("cmd.download_tip"))
             .on_disabled_hover_text(t("cmd.files_off_tip"));
         if r.clicked() {

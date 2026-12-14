@@ -85,7 +85,12 @@ pub fn dhonomos_copyright() -> &'static str {
 pub fn show(ctx: &Context) -> Option<PlainDialogResponse<()>> {
     let mut open = is_open(ctx);
     let version = tf("about.version", &[("version", env!("CARGO_PKG_VERSION"))]);
-    let texts = AboutTexts { title: t("about.title"), version: &version, description: t("about.tagline") };
+    let texts = AboutTexts {
+        title: t("about.title"),
+        version: &version,
+        description: t("about.tagline"),
+        close: t("common.btn_close"),
+    };
     let mut names: Vec<&str> = NAMES.iter().map(|k| t(k)).collect();
     names.push(text::DHONOMOS);
     let resp = About::new("acsworker_about", texts, ABOUT_W).app_icon(ABOUT_ICON_PNG).show(
